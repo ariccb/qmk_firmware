@@ -552,6 +552,15 @@ static void begin_th(uint8_t id, keypos_t pos, uint16_t time, bool force) {
     /* v20: Z, Q and A wait for the term instead of a held letter. */
     s->soft  = force && (cfg[id].flags & F_SOFT);
     s->phase = PH_PENDING;
+    {
+        uint16_t tap = tap_keycode(id);
+        /* Space/Lower and other non-letter hold-taps must end the guys+s/t
+         * history on press. Otherwise T of "that" is processed while Space
+         * is still pending and "guys that" becomes "gues that". */
+        if (tap < KC_A || tap > KC_Z) {
+            adaptive_clear_letter_hist();
+        }
+    }
     if (force && !s->soft) {
         emit_tap(id);
     }

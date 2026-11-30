@@ -22,8 +22,19 @@ static uint16_t basic_letter(uint16_t keycode) {
     return KC_NO;
 }
 
+static uint16_t effective_tap(uint16_t keycode) {
+    if (IS_QK_MOD_TAP(keycode) || IS_QK_LAYER_TAP(keycode)) {
+        return keycode & 0xFF;
+    }
+    return keycode;
+}
+
+void adaptive_clear_letter_hist(void) {
+    letter_hist_n = 0;
+}
+
 static void letter_hist_push(uint16_t keycode) {
-    uint16_t kc = basic_letter(keycode);
+    uint16_t kc = basic_letter(effective_tap(keycode));
     if (kc == KC_NO) {
         letter_hist_n = 0;
         return;
@@ -62,10 +73,16 @@ bool process_adaptive_key(uint16_t keycode, const keyrecord_t *record) {
         uint8_t saved_mods = get_mods();
         if (saved_mods & MOD_MASK_CAG) {
             // Ctrl, Alt, or GUI suppress a substitution and do not replace the prior key.
+            if (basic_letter(effective_tap(keycode)) == KC_NO) {
+                adaptive_clear_letter_hist();
+            }
             return true;
         }
-        uint16_t letter = basic_letter(keycode);
-        /* v26.5: after "guys", the next S or T becomes guess / guest. */
+        uint16_t letter = basic_letter(effective_tap(keycode));
+        /* After "guys", an immediate S or T becomes guess / guest. A space,
+         * punctuation, or other non-letter (including a still-unresolved
+         * Space layer-tap) must already have cleared the history so
+         * "guys that" / "guys said" stay unchanged. */
         if (guys_hist_ready() && (letter == KC_S || letter == KC_T)) {
             tap_fixup(letter == KC_S ? "uess" : "uest");
             letter_hist_n = 0;
@@ -163,14 +180,14 @@ bool process_adaptive_key(uint16_t keycode, const keyrecord_t *record) {
         }
         prior_saved_mods = saved_mods;
         {
-            uint16_t prev_letter = basic_letter(prior_keycode);
-            uint16_t this_letter = basic_letter(keycode);
+            uint16_t prev_letter = basic_letter(effective_tap(prior_keycode));
+            uint16_t this_letter = basic_letter(effective_tap(keycode));
             if (prev_letter == KC_NO) {
                 prior_prior_keycode = KC_NO;
             } else {
                 prior_prior_keycode = prev_letter;
             }
-            if (this_letter == KC_NO && (keycode & 0xFF) != KC_NO) {
+            if (this_letter == KC_NO && effective_tap(keycode) != KC_NO) {
                 /* Space or punctuation: the next letter is not "after B/G". */
                 prior_prior_keycode = KC_NO;
             }
