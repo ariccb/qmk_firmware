@@ -1,8 +1,59 @@
 #include "adaptive_keys.h"
 
+#include <string.h>
+
 static uint8_t  prior_saved_mods = 0;
 static uint16_t prior_keycode    = KC_NO;
+static uint16_t prior_prior_keycode = KC_NO;
 static uint32_t prior_keydown    = 0;
+
+/* Last four A–Z taps, for the guys + s/t → guess/guest fixup. */
+static uint16_t letter_hist[4];
+static uint8_t  letter_hist_n;
+static uint32_t letter_hist_ts;
+
+#define GUYS_FIXUP_TERM 600
+
+static uint16_t basic_letter(uint16_t keycode) {
+    uint16_t kc = keycode & 0xFF;
+    if (kc >= KC_A && kc <= KC_Z) {
+        return kc;
+    }
+    return KC_NO;
+}
+
+static void letter_hist_push(uint16_t keycode) {
+    uint16_t kc = basic_letter(keycode);
+    if (kc == KC_NO) {
+        letter_hist_n = 0;
+        return;
+    }
+    if (letter_hist_n < 4) {
+        letter_hist[letter_hist_n++] = kc;
+    } else {
+        memmove(letter_hist, letter_hist + 1, 3 * sizeof(letter_hist[0]));
+        letter_hist[3] = kc;
+    }
+    letter_hist_ts = timer_read32();
+}
+
+static bool guys_hist_ready(void) {
+    return letter_hist_n == 4 && letter_hist[0] == KC_G && letter_hist[1] == KC_U &&
+           letter_hist[2] == KC_Y && letter_hist[3] == KC_S &&
+           timer_elapsed32(letter_hist_ts) < GUYS_FIXUP_TERM;
+}
+
+static void tap_fixup(const char *text) {
+    for (int i = 0; i < 3; i++) {
+        tap_code(KC_BSPC);
+    }
+    for (const char *p = text; *p; p++) {
+        if (is_caps_word_on()) {
+            add_weak_mods(MOD_BIT(KC_LSFT));
+        }
+        tap_code((uint8_t)(*p - 'a' + KC_A));
+    }
+}
 
 bool process_adaptive_key(uint16_t keycode, const keyrecord_t *record) {
     bool return_state = true;
@@ -12,6 +63,16 @@ bool process_adaptive_key(uint16_t keycode, const keyrecord_t *record) {
         if (saved_mods & MOD_MASK_CAG) {
             // Ctrl, Alt, or GUI suppress a substitution and do not replace the prior key.
             return true;
+        }
+        uint16_t letter = basic_letter(keycode);
+        /* v26.5: after "guys", the next S or T becomes guess / guest. */
+        if (guys_hist_ready() && (letter == KC_S || letter == KC_T)) {
+            tap_fixup(letter == KC_S ? "uess" : "uest");
+            letter_hist_n = 0;
+            prior_prior_keycode = KC_NO;
+            prior_keycode = KC_NO;
+            prior_keydown = timer_read32();
+            return false;
         }
         if ((timer_elapsed32(prior_keydown) < ADAPTIVE_TERM)) {
             return_state   = true;
@@ -62,6 +123,12 @@ bool process_adaptive_key(uint16_t keycode, const keyrecord_t *record) {
                             }
                     }
             }
+            /* v26.5: U+Y stays Y when the letter before U was B or G. */
+            if (!return_state && prior_keycode == KC_U && (keycode & 0xFF) == KC_Y &&
+                (prior_prior_keycode == KC_B || prior_prior_keycode == KC_G)) {
+                return_state = true;
+                second = KC_NO;
+            }
             if (return_state) {
                 set_mods(saved_mods);
             } else {
@@ -95,8 +162,22 @@ bool process_adaptive_key(uint16_t keycode, const keyrecord_t *record) {
 #include "adaptive_keys.def"
         }
         prior_saved_mods = saved_mods;
+        {
+            uint16_t prev_letter = basic_letter(prior_keycode);
+            uint16_t this_letter = basic_letter(keycode);
+            if (prev_letter == KC_NO) {
+                prior_prior_keycode = KC_NO;
+            } else {
+                prior_prior_keycode = prev_letter;
+            }
+            if (this_letter == KC_NO && (keycode & 0xFF) != KC_NO) {
+                /* Space or punctuation: the next letter is not "after B/G". */
+                prior_prior_keycode = KC_NO;
+            }
+        }
         prior_keycode = keycode; // stripped of mods when inside the window; the pressed key, not the replacement
         prior_keydown = timer_read32();
+        letter_hist_push(keycode);
     }
     return return_state;
 }
