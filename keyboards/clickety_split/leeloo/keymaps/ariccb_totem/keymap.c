@@ -78,7 +78,7 @@ const uint16_t PROGMEM c_grv[]      = {KC_K, KC_H, COMBO_END};        // v21.4: 
 const uint16_t PROGMEM c_mute[]     = {TH_KC_RIN, TH_KC_RIDX, COMBO_END}; // v21.4: M+N
 const uint16_t PROGMEM c_dict[]     = {KC_D, KC_V, COMBO_END};        // v21.4: D+V
 const uint16_t PROGMEM c_dash[]     = {KC_U, KC_Y, COMBO_END};
-const uint16_t PROGMEM c_bspc[]     = {TH_KC_RRING, KC_O, COMBO_END};   // I+O
+const uint16_t PROGMEM c_bspc[]     = {TH_KC_RRING, KC_O, COMBO_END};   // I+O. v26.8: the same keys are Lower 6+- Backspace.
 #ifdef TOTEM_LAYOUT_CURRENT
 // v21: both right outer keys are plain KC_QUOT again (v17-v20: Backspace),
 // so either one pairs with either Esc/Shift key (combos match keycodes on
@@ -146,11 +146,11 @@ combo_t key_combos[] = {
 // v24: back to the v21 taps. Outer: Tab, hold Alt. Inner: one-shot
 // Shift, hold Lower (KC_F24 is only the layer-tap slot; the handler sets
 // the one-shot Shift).
-#    define TH_TAB MT(MOD_LALT, KC_TAB)              // v26.1: Tab, hold Alt (outer) again
+#    define TH_TAB MT(MOD_LALT, KC_SLSH)             // v26.8: / tap, Alt hold stays (outer; was Tab)
 #    define TH_SENT LT(L_LOWER, KC_F24)              // one-shot Shift, hold Lower (inner)
 // v17: / is back on the right inner thumb (hold Cmd+Alt, Shift+tap gives ?),
 // and the key under O is plain Backspace again (repeats at once).
-#    define TH_BSPR LT(L_RAISE, KC_SLSH)             // v26.1: /, hold Raise (right inner; v25-v26 Backspace)
+#    define TH_BSPR LT(L_RAISE, KC_TAB)              // v26.8: Tab tap, Raise hold stays (right inner; was /)
 #    define TH_SPC LT(L_LOWER, KC_SPC)               // Space, hold Lower
 #    define TH_DLGA MT(MOD_LGUI | MOD_LALT, KC_DEL)  // v25: Delete, hold Cmd+Alt (right outer)
 // Nav home row, as on the ariccb Adjust layer: tap F5-F8, hold Alt, Shift,
@@ -207,9 +207,9 @@ const uint16_t PROGMEM keymaps[][MATRIX_ROWS][MATRIX_COLS] = {
     [L_LOWER] = LAYOUT(
         XXX, XXX, XXX, XXX, XXX, XXX, XXX, XXX, XXX, XXX, XXX, XXX,
         XXX, KC_EXLM, KC_LABK, KC_RABK, KC_EQL, KC_CIRC, KC_ASTR, KC_7, KC_8, KC_9, KC_COLN, XXX,
-        KC_GRV, KC_HASH, TH_KC_LRING, TH_KC_LMID, TH_KC_LIDX, TH_KC_LIN, TH_KC_RIN, TH_KC_RIDX, TH_KC_RMID, TH_KC_RRING, KC_MINS, KC_PLUS,
-        KC_GRV, KC_AT, KC_DLR, KC_LCBR, KC_RCBR, KC_PERC, XXX, KC_ENT, KC_0, KC_1, KC_2, KC_3, KC_BSPC, KC_PLUS,
-        XXX, KC_TILD, KC_PIPE, KC_BSLS, KC_SLSH, KC_0, KC_DOT, XXX),
+        KC_TILD, KC_HASH, TH_KC_LRING, TH_KC_LMID, TH_KC_LIDX, TH_KC_LIN, TH_KC_RIN, TH_KC_RIDX, TH_KC_RMID, TH_KC_RRING, KC_MINS, KC_PLUS,
+        KC_TILD, KC_AT, KC_DLR, KC_LCBR, KC_RCBR, KC_PERC, XXX, KC_ENT, KC_0, KC_1, KC_2, KC_3, KC_SLSH, KC_PLUS, // v26.8: far-left ~ (both outer keys); under O is /
+        XXX, KC_SLSH, KC_PIPE, KC_BSLS, KC_GRV, KC_0, KC_DOT, XXX), // v26.8: left outer / (was ~); right inner ` (was /)
 
     /* F9-F12 on the inner top columns. Left home row taps F5-F8 and
      * holds Alt, Shift, Cmd, Ctrl (v19), so mods stack with the arrows.
@@ -516,6 +516,15 @@ bool combo_should_trigger(uint16_t combo_index, combo_t *combo, uint16_t keycode
         return lay <= L_CANARY;
     }
     // Letter typography and editing, including E+I = and I+O Backspace.
+#ifdef TOTEM_LAYOUT_CURRENT
+    // v26.8: Lower 6 + - are the I and O positions. Same chord is Backspace
+    // there, so a digit typo can be deleted without letting go of Lower.
+    // The 150 ms pause above still applies. Base, Raise, and Nav keep
+    // Backspace on the key under O; ? stays period + that key.
+    if (combo_index == CMB_BSPC && lay == L_LOWER) {
+        return true;
+    }
+#endif
     return lay == L_BASE;
 }
 
