@@ -2,7 +2,7 @@
 
 #include "quantum.h"
 
-#ifdef CONVERT_TO_KB2040
+#ifdef TOTEM_LAYOUT_CURRENT
 // Lower and Raise replace Num and Sym. Adjust is merged into System, which
 // is the tri-layer above them. hold_tap.c still names the old layers; those
 // thumb keycodes are not on the KB2040 matrix.
@@ -46,6 +46,10 @@ enum totem_keycodes {
     TH_KC_RRING,
     TH_KC_HESC,
     TH_KC_HBSP,
+    TH_KC_ZHYP, // Z, hold Hyper (base and QWERTY)
+    TH_KC_QCMA, // Q, hold Cmd+Ctrl+Alt (base and QWERTY)
+    TH_KC_HESC2, // v14: Esc/Shift copy on the left outer bottom-row key
+    TH_KC_HBSP2, // v14: '/Backspace copy on the right outer bottom-row key
     TH_KC_TNAV,
     TH_KC_TNUM,
     TH_KC_TSYM,
@@ -80,14 +84,26 @@ enum totem_keycodes {
     OS_APPS,
     OS_SWITCH,
     OS_ENT,
-    NEXT_SENTENCE
+    NEXT_SENTENCE,
+    RAISE_LK, // v26.1: Raise lock (tap again to unlock)
+    DRAG_LK   // v26.1: left mouse button stays down until tapped again
 };
 
-#define TH_COUNT (TH_KC_TADJ - TH_KC_PINKY + 1)
+// The current layout has no thumb hold-taps here (QMK's LT/MT run them).
+#ifdef TOTEM_LAYOUT_CURRENT
+#    define TH_LAST TH_KC_HBSP2
+#else
+#    define TH_LAST TH_KC_TADJ
+#endif
+#define TH_COUNT (TH_LAST - TH_KC_PINKY + 1)
 
 // Returns true when the event was consumed.
 bool hold_tap_process(uint16_t keycode, keyrecord_t *record);
 void hold_tap_task(void);
 void hold_tap_note(uint16_t keycode);
+/* v22: feed each pressed basic keycode; turns a lone " i" into " I" before Space or '. */
+void auto_i_feed(uint16_t keycode);
 void hold_tap_remember(uint16_t keycode);
 void hold_tap_repeat(void);
+// True if a typing key was pressed less than ms ago (combo prior-idle).
+bool hold_tap_typed_within(uint16_t ms);

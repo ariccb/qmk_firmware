@@ -12,8 +12,8 @@ AK_SND_ONLY_START(KC_P)  // PF -> PT
     R_SND(KC_F, KC_T)
 AK_SND_ONLY_START(KC_F)  // FW -> FS
     R_SND(KC_W, KC_S)
-AK_SND_ONLY_START(KC_E)  // E/ -> E,
-    R_SND(KC_SLSH, KC_COMM)
+// v13: E/ -> E, removed. The key under O is Backspace now and / is a
+// thumb, where the rule would turn a typed e/ (home/, use/) into e,.
 AK_SND_ONLY_START(KC_W)  // WP -> WR
     R_SND(KC_P, KC_R)
 AK_SND_ONLY_START(KC_B)  // BW -> BD

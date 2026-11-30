@@ -117,12 +117,21 @@ static void process_key(uint16_t keycode) {
     update_gui_state();
 }
 
+// On ChibiOS this handler runs on the split serial thread (HIGHPRIO, 1 KB
+// stack), which preempts the main loop mid-render. Only record the key here;
+// housekeeping_task_user does the drawing-state work on the main loop.
+static volatile uint16_t slave_pending_keycode = 0;
+static volatile bool     slave_pending         = false;
+
 static void user_sync_a_slave_handler(uint8_t in_buflen, const void *in_data, uint8_t out_buflen, void *out_data) {
-    (void)in_buflen;
     (void)out_buflen;
     (void)out_data;
+    if (in_buflen < sizeof(sync_keycode_t)) {
+        return;
+    }
     const sync_keycode_t *m2s = (const sync_keycode_t *)in_data;
-    process_key(m2s->keycode);
+    slave_pending_keycode     = m2s->keycode;
+    slave_pending             = true;
 }
 
 void keyboard_post_init_user(void) {
@@ -132,6 +141,10 @@ void keyboard_post_init_user(void) {
 
 void housekeeping_task_user(void) {
     if (!is_keyboard_master()) {
+        if (slave_pending) {
+            slave_pending = false;
+            process_key(slave_pending_keycode);
+        }
         return;
     }
     if (!navi_sync_need_send) {
