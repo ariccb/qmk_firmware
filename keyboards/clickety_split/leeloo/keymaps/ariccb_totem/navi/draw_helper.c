@@ -402,6 +402,9 @@ void draw_static(uint8_t x, uint8_t y, uint8_t width, uint8_t heigth, int color,
 
 void copy_pixel(int from, int shift, unsigned char mask) {
     if (shift == 0) return;
+    // oled_write_raw_byte clamps an out-of-range index to OLED_MATRIX_SIZE,
+    // one byte past oled_buffer. Skip those writes instead.
+    if (from < 0 || from >= OLED_MATRIX_SIZE || from + shift < 0 || from + shift >= OLED_MATRIX_SIZE) return;
 
     // pixel cluster from
     char c_from  = get_oled_char(from);
