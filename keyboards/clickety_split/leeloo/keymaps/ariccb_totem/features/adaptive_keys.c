@@ -69,6 +69,13 @@ static void tap_fixup(const char *text) {
 bool process_adaptive_key(uint16_t keycode, const keyrecord_t *record) {
     bool return_state = true;
 
+    /* v26.7: adaptive substitutions are Colemak-DH only. QWERTY and
+     * Canary must type their letters plain, including while a
+     * momentary layer is held. L_BASE is layer 0. */
+    if (get_highest_layer(default_layer_state) != 0 || get_highest_layer(layer_state) != 0) {
+        return true;
+    }
+
     if (record->event.pressed) {
         uint8_t saved_mods = get_mods();
         if (saved_mods & MOD_MASK_CAG) {
@@ -200,6 +207,9 @@ bool process_adaptive_key(uint16_t keycode, const keyrecord_t *record) {
 }
 
 void adaptive_matrix_scan(void) {
+    if (get_highest_layer(default_layer_state) != 0 || get_highest_layer(layer_state) != 0) {
+        return;
+    }
     if (timer_elapsed32(prior_keydown) >= ADAPTIVE_TERM) {
         switch (prior_keycode) {
 #undef AK_BOTH_START

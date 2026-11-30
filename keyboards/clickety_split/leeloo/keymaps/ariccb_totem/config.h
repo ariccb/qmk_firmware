@@ -11,8 +11,9 @@
 #undef DEBOUNCE
 #define DEBOUNCE 8
 
-// Combos are positional on the Colemak layer, including while QWERTY or
-// Canary is the default layer. Alpha combos are gated in combo_should_trigger.
+// Combos are positional on the Colemak layer. Letter typography and
+// editing combos are Colemak-DH only (combo_should_trigger). ? _ and
+// the outer-pinky Caps Word pairs also work on QWERTY and Canary.
 #define COMBO_ONLY_FROM_LAYER 0
 // v18: letter combos use a 30 ms press window, need 150 ms without typing
 // first, and must be held together 45 ms (COMBO_HOLD_TERM, see

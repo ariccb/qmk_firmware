@@ -4,9 +4,11 @@
  * columns, outer pinkies on the home row's outer column, and the three
  * Totem thumbs on the three innermost thumb keys. Every other key is KC_NO.
  *
- * Combos are positional on Colemak (COMBO_ONLY_FROM_LAYER 0) and are
- * suppressed while a momentary layer is up, except the terminal combos,
- * which fire only on Lower. L+U+Y latches Nav on every layer. The KB2040
+ * Combos are positional on Colemak (COMBO_ONLY_FROM_LAYER 0). Letter
+ * typography and editing combos fire only on Colemak-DH (L_BASE).
+ * Period+Backspace ?, comma+period _, and the outer-pinky Caps Word
+ * pairs also work on QWERTY and Canary (same keys). Terminal combos
+ * fire only on Lower. L+U+Y latches Nav on Colemak-DH only. The KB2040
  * and Pro Micro images share this layout (TOTEM_LAYOUT_CURRENT, rules.mk).
  */
 
@@ -485,16 +487,13 @@ bool combo_should_trigger(uint16_t combo_index, combo_t *combo, uint16_t keycode
     // I+O is a roll in action, radio, ion: only after 150 ms without typing.
     // A Backspace (this combo included) does not count as typing, so I+O
     // can be tapped again and again to delete (v12).
-    // v15: I+O is Backspace on every layer (same physical keys).
+    // v26.7: I+O Backspace is Colemak-DH only (on QWERTY those keys are L+;).
     // v18: every letter combo (e+i rolls fired =) needs the same 150 ms.
     // v21.1/v21.2: ? (. + Backspace) and - (U+Y), ! (Q+W, Y+;) skip (v21.4: ` moved to K+H and follows the 150 ms rule like M+N and D+V) the 150 ms rule so
     // they fire mid-typing; both keys must still be down together 45 ms, so
     // rolls (buy, guy, a quick . then Backspace) type normally.
     if (is_letter_combo(combo_index) && (uint8_t)combo_index > CMB_EXLM2 && hold_tap_typed_within(150)) {
         return false;
-    }
-    if (combo_index == CMB_BSPC) {
-        return true;
     }
     if (combo_index >= CMB_TERM_OPEN) {
 #ifdef TOTEM_LAYOUT_CURRENT
@@ -503,12 +502,21 @@ bool combo_should_trigger(uint16_t combo_index, combo_t *combo, uint16_t keycode
         return get_highest_layer(layer_state) == L_NUM;
 #endif
     }
+    // Current alpha layer, including when it is the default layer.
+    uint8_t lay = get_highest_layer(layer_state | default_layer_state);
 #ifdef TOTEM_LAYOUT_CURRENT
     if (combo_index == CMB_NUM) {
-        return true;
+        // L+U+Y sticky Nav: Colemak-DH only (on QWERTY those keys are U+I+O).
+        return lay == L_BASE;
     }
 #endif
-    return get_highest_layer(layer_state) <= L_CANARY;
+    // Punctuation and pinky Caps Word use the same keys on every alpha layout.
+    if (combo_index == CMB_QUES || combo_index == CMB_UNDS || combo_index == CMB_CAPS_PINKY ||
+        combo_index == CMB_CAPS_PINKY2) {
+        return lay <= L_CANARY;
+    }
+    // Letter typography and editing, including E+I = and I+O Backspace.
+    return lay == L_BASE;
 }
 
 #ifdef TOTEM_LAYOUT_CURRENT
